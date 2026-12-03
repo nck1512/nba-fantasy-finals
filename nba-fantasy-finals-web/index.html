@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-era="era_2020s">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#111112" />
+    <meta name="application-name" content="NBA Fantasy Finals" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <title>NBA Fantasy Finals — GM Draft & Simulator</title>
+    <style>html[data-theme=dark],html[data-theme=dark] body{color:#f5f2ed;background-color:#111112;margin:0;font-family:Inter,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif}html[data-theme=light],html[data-theme=light] body{color:#1c1814;background-color:#faf6f0;margin:0;font-family:Inter,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif}</style>
+    <script>
+      (function () {
+        var BANNER_ID = 'nba-finals-fatal-banner';
+        function resetAndReload() {
+          try {
+            window.localStorage.removeItem('nba_finals_gm_settings_v1');
+          } catch (_) {}
+          try {
+            if (window.indexedDB) {
+              var openReq = window.indexedDB.open('NbaFantasyFinalsDB');
+              openReq.onsuccess = function (ev) {
+                try {
+                  var db = ev.target.result;
+                  var stores = [];
+                  if (db.objectStoreNames.contains('draftAutoSave')) stores.push('draftAutoSave');
+                  if (db.objectStoreNames.contains('verificationCache')) stores.push('verificationCache');
+                  if (stores.length > 0) {
+                    var tx = db.transaction(stores, 'readwrite');
+                    for (var i = 0; i < stores.length; i++) tx.objectStore(stores[i]).clear();
+                    tx.oncomplete = function () { db.close(); window.location.reload(); };
+                    tx.onerror = function () { db.close(); window.location.reload(); };
+                    return;
+                  }
+                  db.close();
+                } catch (_) {}
+                window.location.reload();
+              };
+              openReq.onerror = function () {
+                try { window.indexedDB.deleteDatabase('NbaFantasyFinalsDB'); } catch (_) {}
+                window.location.reload();
+              };
+              setTimeout(function () { window.location.reload(); }, 1500);
+              return;
+            }
+          } catch (_) {}
+          window.location.reload();
+        }
+
+        function showErrorBanner(title, detail) {
+          if (!document.body) return;
+          var existing = document.getElementById(BANNER_ID);
+          if (existing) {
+            var pre = existing.querySelector('pre');
+            if (pre && detail && pre.textContent.indexOf(detail) === -1) {
+              pre.textContent += '\n' + detail;
+            }
+            return;
+          }
+          var mounted = Boolean(window.__NBA_FINALS_MOUNTED__);
+          var wrap = document.createElement('div');
+          wrap.id = BANNER_ID;
+          wrap.setAttribute('role', 'alert');
+          wrap.style.cssText = mounted
+            ? 'position:fixed;bottom:16px;right:16px;z-index:99999;max-width:460px;background:#171A21;color:#F1F5F9;border:1px solid #C75C5C;border-radius:12px;padding:14px 16px;box-shadow:0 12px 32px rgba(0,0,0,0.45);font-size:12px;'
+            : 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;background:#0F1115;color:#F1F5F9;font-size:12px;';
+
+          var card = document.createElement('div');
+          card.style.cssText = mounted
+            ? ''
+            : 'width:100%;max-width:540px;background:#171A21;border:1px solid #262A34;border-radius:12px;padding:20px;box-shadow:0 16px 40px rgba(0,0,0,0.5);';
+
+          var h = document.createElement('div');
+          h.style.cssText = 'font-size:14px;font-weight:600;color:#F1F5F9;margin-bottom:6px;';
+          h.textContent = title;
+          card.appendChild(h);
+
+          var p = document.createElement('div');
+          p.style.cssText = 'color:#94A3B8;line-height:1.45;margin-bottom:10px;';
+          p.textContent = 'Captured an uncaught startup or runtime error so the screen never fails silently.';
+          card.appendChild(p);
+
+          var pre = document.createElement('pre');
+          pre.style.cssText = 'margin:0 0 14px 0;max-height:180px;overflow:auto;background:#0F1115;border:1px solid #262A34;border-radius:8px;padding:10px;color:#E07A7A;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;white-space:pre-wrap;word-break:break-word;';
+          pre.textContent = detail || 'Unknown error';
+          card.appendChild(pre);
+
+          var actions = document.createElement('div');
+          actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;';
+
+          var resetBtn = document.createElement('button');
+          resetBtn.type = 'button';
+          resetBtn.textContent = 'Reset Local Cache & Reload';
+          resetBtn.style.cssText = 'cursor:pointer;background:#1E222B;color:#E07A7A;border:1px solid rgba(199,92,92,0.5);border-radius:8px;padding:7px 12px;font-size:12px;font-weight:600;';
+          resetBtn.onclick = resetAndReload;
+          actions.appendChild(resetBtn);
+
+          var reloadBtn = document.createElement('button');
+          reloadBtn.type = 'button';
+          reloadBtn.textContent = 'Reload';
+          reloadBtn.style.cssText = 'cursor:pointer;background:#F1F5F9;color:#0F1115;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:600;';
+          reloadBtn.onclick = function () { window.location.reload(); };
+          actions.appendChild(reloadBtn);
+
+          if (mounted) {
+            var closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.textContent = 'Dismiss';
+            closeBtn.style.cssText = 'cursor:pointer;background:transparent;color:#94A3B8;border:1px solid #262A34;border-radius:8px;padding:7px 10px;font-size:12px;';
+            closeBtn.onclick = function () { wrap.remove(); };
+            actions.appendChild(closeBtn);
+          }
+
+          card.appendChild(actions);
+          wrap.appendChild(card);
+          document.body.appendChild(wrap);
+        }
+
+        var pendingAppScriptErrors = [];
+        var bootWatchdogTimer = null;
+
+        function isAppMounted() {
+          var root = document.getElementById('root');
+          return Boolean(window.__NBA_FINALS_MOUNTED__ && root && root.childElementCount > 0);
+        }
+
+        window.__NBA_FINALS_CLEAR_BOOT_WATCHDOG__ = function () {
+          window.__NBA_FINALS_MOUNTED__ = true;
+          if (bootWatchdogTimer !== null) {
+            clearTimeout(bootWatchdogTimer);
+            bootWatchdogTimer = null;
+          }
+          pendingAppScriptErrors.length = 0;
+          var banner = document.getElementById(BANNER_ID);
+          if (banner && banner.getAttribute('data-boot-watchdog') === 'true') {
+            banner.remove();
+          }
+        };
+
+        function isAppModuleScript(el) {
+          if (!el || el.tagName !== 'SCRIPT') return false;
+          var attrSrc = (el.getAttribute && el.getAttribute('src')) || '';
+          var rawSrc = el.src || '';
+          // Ignore inline scripts (no src attribute) such as Vite's inline React Refresh preamble or preview-injected scripts
+          if (!attrSrc && !rawSrc) return false;
+          try {
+            var resolved = new URL(rawSrc || attrSrc, el.baseURI || document.baseURI);
+            if (resolved.origin !== window.location.origin) return false;
+            var path = resolved.pathname || '';
+            // Ignore Vite dev HMR internals and non-app scripts unless explicitly marked as our app entry
+            if (path.indexOf('/@vite/') !== -1 || path.indexOf('/@react-refresh') !== -1) return false;
+            var markedEntry = el.getAttribute && el.getAttribute('data-app-entry') === 'true';
+            return markedEntry || path.indexOf('/src/') !== -1 || path.indexOf('/assets/') !== -1;
+          } catch (_) {
+            return false;
+          }
+        }
+
+        function formatScriptError(el) {
+          var attrSrc = (el.getAttribute && el.getAttribute('src')) || '(none)';
+          var resolvedSrc = el.src || '(empty)';
+          var baseUri = el.baseURI || document.baseURI || window.location.href;
+          var scriptType = el.type || 'classic';
+          return (
+            'Failed to load app module script: ' +
+            resolvedSrc +
+            '\n  tagName: ' +
+            el.tagName +
+            ' | type: ' +
+            scriptType +
+            ' | attr src: ' +
+            attrSrc +
+            '\n  baseURI: ' +
+            baseUri
+          );
+        }
+
+        function collectBootDiagnostics() {
+          var lines = [
+            'Page URL: ' + window.location.href,
+            'Base URI: ' + document.baseURI,
+          ];
+          var modScripts = document.querySelectorAll('script[type="module"]');
+          var perfMap = {};
+          try {
+            var entries = window.performance && window.performance.getEntriesByType
+              ? window.performance.getEntriesByType('resource')
+              : [];
+            for (var i = 0; i < entries.length; i++) {
+              perfMap[entries[i].name] = entries[i];
+            }
+          } catch (_) {}
+
+          for (var j = 0; j < modScripts.length; j++) {
+            var s = modScripts[j];
+            if (!s.src) continue;
+            var perf = perfMap[s.src];
+            var statusNote = perf
+              ? 'loaded (' + Math.round(perf.duration) + 'ms' + (perf.responseStatus ? ', HTTP ' + perf.responseStatus : '') + ')'
+              : 'pending or failed before completion';
+            lines.push('Module Script: ' + s.src + ' -> ' + statusNote);
+          }
+
+          if (pendingAppScriptErrors.length > 0) {
+            lines.push('\nRecorded Script Errors:\n' + pendingAppScriptErrors.join('\n'));
+          }
+          return lines.join('\n');
+        }
+
+        function flushPendingAppScriptErrorsIfUnmounted() {
+          if (pendingAppScriptErrors.length === 0) return;
+          if (isAppMounted()) {
+            pendingAppScriptErrors.length = 0;
+            return;
+          }
+          showErrorBanner('App Module Failed to Load', collectBootDiagnostics());
+          var banner = document.getElementById(BANNER_ID);
+          if (banner) banner.setAttribute('data-boot-watchdog', 'true');
+        }
+
+        window.addEventListener('error', function (ev) {
+          // Case 1: Resource load error on an element (no JS error message)
+          if (!ev.message && ev.target && ev.target !== window) {
+            if (isAppModuleScript(ev.target)) {
+              var detail = formatScriptError(ev.target);
+              if (pendingAppScriptErrors.indexOf(detail) === -1) {
+                pendingAppScriptErrors.push(detail);
+              }
+              setTimeout(flushPendingAppScriptErrorsIfUnmounted, 2000);
+            }
+            return;
+          }
+
+          // Case 2: Runtime JavaScript ErrorEvent
+          var msg = ev.message || '';
+          if (!msg || (msg === 'Script error.' && !ev.filename)) return;
+          if (ev.filename) {
+            try {
+              var errUrl = new URL(ev.filename, document.baseURI);
+              if (errUrl.origin !== window.location.origin) return;
+            } catch (_) {}
+          }
+          var loc = ev.filename ? ' (' + ev.filename + ':' + ev.lineno + ')' : '';
+          showErrorBanner('Uncaught Application Error', msg + loc);
+        }, true);
+
+        window.addEventListener('unhandledrejection', function (ev) {
+          var reason = ev.reason;
+          var msg = reason instanceof Error
+            ? (reason.message + (reason.stack ? '\n' + reason.stack : ''))
+            : String(reason || 'Unhandled Promise rejection');
+          showErrorBanner('Unhandled Async Error', msg);
+        });
+
+        window.addEventListener('DOMContentLoaded', function () {
+          if (isAppMounted()) return;
+          bootWatchdogTimer = setTimeout(function () {
+            bootWatchdogTimer = null;
+            if (!isAppMounted()) {
+              showErrorBanner(
+                'App Failed to Mount',
+                'The application bundle did not finish mounting within 25 seconds.\n\n' + collectBootDiagnostics()
+              );
+              var banner = document.getElementById(BANNER_ID);
+              if (banner) banner.setAttribute('data-boot-watchdog', 'true');
+            }
+          }, 25000);
+        });
+      })();
+    </script>
+    <script type="module" crossorigin src="./assets/index-B_sQe4U6.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BLXQ4ufn.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-icons-BVtVKI9v.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-react-DBGc_3pF.js">
+    <link rel="modulepreload" crossorigin href="./assets/app-static-BPI-USDU.js">
+    <link rel="modulepreload" crossorigin href="./assets/vendor-dexie-DsBpqMna.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-CF-8wY7K.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

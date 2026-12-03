@@ -1,0 +1,26 @@
+{
+  "name": "NBA Fantasy Finals",
+  "short_name": "NBA Finals",
+  "description": "Offline GM Draft & Best-of-7 NBA Finals Simulator with 2,662 verified Basketball-Reference players.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111112",
+  "theme_color": "#111112",
+  "categories": ["games", "sports"],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
